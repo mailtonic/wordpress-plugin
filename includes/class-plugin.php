@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Plugin {
 	const VERSION    = '1.0.0';
-	const DB_VERSION = '1';
+	const DB_VERSION = '2';
 	const CRON       = array(
 		'mailtonic_outbox'     => 'mailtonic_5min',
 		'mailtonic_cart_sweep' => 'mailtonic_15min',

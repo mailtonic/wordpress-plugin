@@ -146,23 +146,27 @@ final class Privacy {
 		}
 		foreach ( Integrations::active( 'woocommerce' ) ? Carts::for_email( $email ) : array() as $cart ) {
 			$names  = array_column( (array) json_decode( $cart['items'], true ), 'name' );
+			$entry  = json_decode( (string) $cart['optin'], true );
 			$data[] = array(
 				'group_id'    => 'mailtonic-carts',
 				'group_label' => __( 'Tracked carts', 'mailtonic' ),
 				'item_id'     => 'mailtonic-cart-' . $cart['id'],
-				'data'        => array(
+				'data'        => array_merge(
+					$entry ? self::entry_data( $entry, __( 'Cart', 'mailtonic' ) ) : array(),
 					array(
-						'name'  => __( 'Items', 'mailtonic' ),
-						'value' => implode( ', ', $names ),
-					),
-					array(
-						'name'  => __( 'Total', 'mailtonic' ),
-						'value' => $cart['total'] . ' ' . $cart['currency'],
-					),
-					array(
-						'name'  => __( 'Last changed', 'mailtonic' ),
-						'value' => gmdate( 'c', (int) $cart['updated_at'] ),
-					),
+						array(
+							'name'  => __( 'Items', 'mailtonic' ),
+							'value' => implode( ', ', $names ),
+						),
+						array(
+							'name'  => __( 'Total', 'mailtonic' ),
+							'value' => $cart['total'] . ' ' . $cart['currency'],
+						),
+						array(
+							'name'  => __( 'Last changed', 'mailtonic' ),
+							'value' => gmdate( 'c', (int) $cart['updated_at'] ),
+						),
+					)
 				),
 			);
 		}
@@ -264,7 +268,7 @@ final class Privacy {
 			return;
 		}
 		$text = '<p>' . esc_html__( 'This site uses mailtonic to send email. When you sign up with a form that asks for your agreement, or tick the box to receive news and offers at checkout or registration, we send your email address, the details you entered, the wording you agreed to, the time, your IP address and browser user agent to mailtonic.', 'mailtonic' ) . '</p>'
-			. '<p>' . esc_html__( 'If you opted in, we also send a summary of each order (order number, total, items count, first item and coupon codes) and, when you leave items in your cart, a summary of that cart with a link to restore it. If you did not opt in, nothing about you is sent.', 'mailtonic' ) . '</p>'
+			. '<p>' . esc_html__( 'If you opted in, we also send a summary of each order (order number, total, items count, first item and coupon codes) and, when you leave items in your cart, a summary of that cart with a link to restore it. If you ticked the box at checkout and left without ordering, we sign you up at that point. If you did not opt in, nothing about you is sent.', 'mailtonic' ) . '</p>'
 			. '<p>' . esc_html__( 'mailtonic forms on this site keep their state in your browser’s local storage and set no cookies.', 'mailtonic' ) . '</p>';
 		wp_add_privacy_policy_content( __( 'mailtonic', 'mailtonic' ), wp_kses_post( $text ) );
 	}

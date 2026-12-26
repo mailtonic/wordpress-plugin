@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 final class Settings {
 	const OPTION      = 'mailtonic_settings';
 	const IMPORT      = 'mailtonic_import';
-	const DEFAULT_APP = 'https://app.mailtonic.in';
+	const DEFAULT_APP = 'https://app.mailtonic.io';
 
 	/**
 	 * All settings.

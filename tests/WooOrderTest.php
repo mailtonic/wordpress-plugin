@@ -150,12 +150,12 @@ class WooOrderTest extends Mailtonic_TestCase {
 		$posts = $this->http->requests( 'POST', self::API . '/lists/L1/fields' );
 		$this->assertSame(
 			array(
-				array( 'key' => 'wc_orders_count', 'label' => 'Orders', 'type' => 'number' ),
-				array( 'key' => 'wc_total_spent', 'label' => 'Total spent', 'type' => 'number' ),
-				array( 'key' => 'wc_last_order_at', 'label' => 'Last order', 'type' => 'datetime' ),
-				array( 'key' => 'wc_last_order_number', 'label' => 'Last order number', 'type' => 'text' ),
-				array( 'key' => 'wc_cart_url', 'label' => 'Cart link', 'type' => 'text' ),
-				array( 'key' => 'wc_cart_total', 'label' => 'Cart total', 'type' => 'number' ),
+				array( 'key' => 'wc_orders_count', 'label' => 'Orders', 'type' => 'number', 'visible' => false ),
+				array( 'key' => 'wc_total_spent', 'label' => 'Total spent', 'type' => 'number', 'visible' => false ),
+				array( 'key' => 'wc_last_order_at', 'label' => 'Last order', 'type' => 'datetime', 'visible' => false ),
+				array( 'key' => 'wc_last_order_number', 'label' => 'Last order number', 'type' => 'text', 'visible' => false ),
+				array( 'key' => 'wc_cart_url', 'label' => 'Cart link', 'type' => 'text', 'visible' => false ),
+				array( 'key' => 'wc_cart_total', 'label' => 'Cart total', 'type' => 'number', 'visible' => false ),
 			),
 			array_column( $posts, 'body' )
 		);

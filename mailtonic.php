@@ -1,13 +1,13 @@
 <?php
 /**
  * Plugin Name:       mailtonic
- * Plugin URI:        https://mailtonic.in
+ * Plugin URI:        https://mailtonic.io
  * Description:       Embed mailtonic forms and popups, send Contact Form 7, WPForms and Elementor Pro sign-ups to your lists, and sync opted-in WooCommerce customers, orders and abandoned carts.
  * Version:           1.0.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            mailtonic
- * Author URI:        https://mailtonic.in
+ * Author URI:        https://mailtonic.io
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       mailtonic
