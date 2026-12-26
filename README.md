@@ -1,6 +1,6 @@
 # mailtonic for WordPress
 
-The official WordPress plugin for [mailtonic](https://mailtonic.in): embed mailtonic forms and popups, send consented Contact Form 7, WPForms and Elementor Pro Forms sign-ups to a list, and sync opted-in WooCommerce customers, orders and abandoned carts.
+The official WordPress plugin for [mailtonic](https://mailtonic.io): embed mailtonic forms and popups, send consented Contact Form 7, WPForms and Elementor Pro Forms sign-ups to a list, and sync opted-in WooCommerce customers, orders and abandoned carts.
 
 It is a thin client of mailtonic's public API v2. It contains no tracking, telemetry, licence checks or update checks, and calls nothing but your mailtonic app URL.
 

@@ -207,6 +207,22 @@ final class Woo {
 	}
 
 	/**
+	 * A register entry for a tick made now by the current visitor.
+	 *
+	 * @param string $page checkout or registration.
+	 * @return array
+	 */
+	public static function entry( $page ) {
+		return array(
+			'at'   => time(),
+			'text' => self::label(),
+			'ip'   => \WC_Geolocation::get_ip_address(),
+			'ua'   => wc_get_user_agent(),
+			'page' => $page,
+		);
+	}
+
+	/**
 	 * Records an opt-in in the register: on the order (saved by the caller) and on its user.
 	 *
 	 * @param \WC_Order $order Order.
@@ -265,13 +281,7 @@ final class Woo {
 		if ( empty( $_POST['mailtonic_optin'] ) || ! self::on( 'registration_box' ) || ! self::on( 'optin' ) ) {
 			return;
 		}
-		$entry = array(
-			'at'   => time(),
-			'text' => self::label(),
-			'ip'   => \WC_Geolocation::get_ip_address(),
-			'ua'   => wc_get_user_agent(),
-			'page' => 'registration',
-		);
+		$entry = self::entry( 'registration' );
 		update_user_meta( $user_id, self::META, $entry );
 		$user = get_userdata( $user_id );
 		if ( self::on( 'signup' ) && $user ) {
@@ -285,12 +295,12 @@ final class Woo {
 	 * @param string $email    Email.
 	 * @param array  $fields   Field values.
 	 * @param array  $entry    Register entry.
-	 * @param string $form_ref checkout or registration.
+	 * @param string $form_ref checkout, registration or cart.
 	 * @param string $key       Idempotency reference.
 	 * @param string $reference Reference shown in the sync log.
 	 * @return int|false
 	 */
-	private static function queue_signup( $email, array $fields, array $entry, $form_ref, $key, $reference = '' ) {
+	public static function queue_signup( $email, array $fields, array $entry, $form_ref, $key, $reference = '' ) {
 		$list = (string) Settings::get( 'default_list', '' );
 		if ( '' === $list ) {
 			return false;
@@ -299,7 +309,8 @@ final class Woo {
 		if ( $fields ) {
 			$body['fields'] = $fields;
 		}
-		$tags = (array) Settings::wc()['tags'];
+		// Someone who only left a cart is not a customer yet; a paid order adds the tags.
+		$tags = 'cart' === $form_ref ? array() : (array) Settings::wc()['tags'];
 		if ( $tags ) {
 			$body['tags'] = array_values( $tags );
 		}
@@ -340,7 +351,7 @@ final class Woo {
 
 	/**
 	 * Whether a buyer counts as known: this order ticked, or the register holds an opt-in for the
-	 * buyer's account or an earlier order with the same billing email.
+	 * buyer's account, an earlier order with the same billing email or a tracked cart.
 	 *
 	 * @param \WC_Order $order Order.
 	 * @return bool
@@ -364,7 +375,7 @@ final class Woo {
 				return true;
 			}
 		}
-		return false;
+		return Carts::opted_in( $order->get_billing_email() );
 	}
 
 	/**
@@ -628,9 +639,10 @@ final class Woo {
 				'POST',
 				'/lists/' . rawurlencode( $list ) . '/fields',
 				array(
-					'key'   => $key,
-					'label' => $def[0],
-					'type'  => $def[1],
+					'key'     => $key,
+					'label'   => $def[0],
+					'type'    => $def[1],
+					'visible' => false, // Not shown on mailtonic's public forms.
 				),
 				'wp:' . Settings::site_key() . ':field:' . $list . ':' . $key
 			);

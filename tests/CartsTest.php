@@ -99,7 +99,9 @@ class CartsTest extends Mailtonic_TestCase {
 		Settings::update_wc( array( 'idle_minutes' => 60 ) );
 		$this->runCartSweep( $t + 61 * 60 );
 		$rows = Outbox::find( array() );
-		$this->assertSame( array( 'contact_update', 'event' ), array_column( $rows, 'kind' ) );
+		$this->assertSame( array( 'signup', 'contact_update', 'event' ), array_column( $rows, 'kind' ) );
+		$this->assertSame( array( $rows[0]['id'], $rows[0]['id'] ), array( $rows[1]['depends_on'], $rows[2]['depends_on'] ) );
+		array_shift( $rows );
 		$update = json_decode( $rows[0]['body'], true );
 		$this->assertSame( '/lists/L1/contacts/' . rawurlencode( 'cart@example.com' ), $rows[0]['path'] );
 		$this->assertSame( array( 'wc_cart_url', 'wc_cart_total' ), array_keys( $update['fields'] ) );
@@ -123,7 +125,7 @@ class CartsTest extends Mailtonic_TestCase {
 		$this->listFields( array( 'email' ) );
 		$cart = $this->tracked();
 		$this->runCartSweep( (int) $cart['updated_at'] + 61 * 60 );
-		$this->assertSame( array( 'event' ), array_column( Outbox::find( array() ), 'kind' ) );
+		$this->assertSame( array( 'signup', 'event' ), array_column( Outbox::find( array() ), 'kind' ) );
 	}
 
 	/** 89 */
@@ -241,6 +243,82 @@ class CartsTest extends Mailtonic_TestCase {
 		$cart = $this->tracked();
 		$this->contact( 'cart@example.com', false );
 		$this->assertNull( Carts::find( $cart['id'] )['email'] );
+	}
+
+	/** 95a */
+	public function test_first_time_shopper_is_signed_up_with_the_ticks_consent() {
+		$this->listFields( array( 'email' ) );
+		$_SERVER['HTTP_USER_AGENT'] = 'UA cart';
+		$cart = $this->tracked();
+		$at   = json_decode( $cart['optin'], true )['at'];
+		$this->runCartSweep( (int) $cart['updated_at'] + 61 * 60 );
+		$row  = Outbox::find( array( 'kind' => 'signup' ) )[0];
+		$body = json_decode( $row['body'], true );
+		$this->assertSame( '/lists/L1/signups', $row['path'] );
+		$this->assertSame( 'cart@example.com', $body['email'] );
+		$this->assertArrayNotHasKey( 'tags', $body );
+		$this->assertSame( 'cart', $body['source']['form_ref'] );
+		$this->assertSame( \Mailtonic\Woo::label(), $body['consent']['text'] );
+		$this->assertSame( gmdate( 'c', $at ), $body['consent']['given_at'] );
+		$this->assertSame( '192.0.2.1', $body['consent']['ip'] );
+		$this->assertSame( 'UA cart', $body['consent']['user_agent'] );
+	}
+
+	/** 95a (sign-ups off, or a customer tracked through the register) */
+	public function test_no_cart_signup_when_off_or_already_registered() {
+		$this->listFields( array( 'email' ) );
+		Settings::update_wc( array( 'signup' => false ) );
+		$cart = $this->tracked();
+		$this->runCartSweep( (int) $cart['updated_at'] + 61 * 60 );
+		$this->assertSame( array( 'event' ), array_column( Outbox::find( array() ), 'kind' ) );
+
+		Settings::update_wc( array( 'signup' => true ) );
+		$this->fresh_session();
+		$user = self::factory()->user->create( array( 'role' => 'customer', 'user_email' => 'member@example.com' ) );
+		update_user_meta( $user, \Mailtonic\Woo::META, array( 'at' => time() - YEAR_IN_SECONDS, 'text' => 'x', 'ip' => '', 'ua' => '', 'page' => 'checkout' ) );
+		wp_set_current_user( $user );
+		WC()->cart->add_to_cart( $this->product()->get_id(), 1 );
+		WC()->cart->calculate_totals();
+		$this->assertNull( Carts::current()['optin'] );
+		$this->runCartSweep( time() + 61 * 60 );
+		$this->assertCount( 2, Outbox::find( array( 'kind' => 'event' ) ) );
+		$signups = array_map( static fn( $r ) => json_decode( $r['body'], true )['email'], Outbox::find( array( 'kind' => 'signup' ) ) );
+		$this->assertNotContains( 'member@example.com', $signups );
+	}
+
+	/** 95b */
+	public function test_each_tick_signs_up_once() {
+		$this->listFields( array( 'email' ) );
+		$cart = $this->tracked();
+		$this->runCartSweep( (int) $cart['updated_at'] + 61 * 60 );
+		$this->contact( 'cart@example.com', true );
+		WC()->cart->add_to_cart( $this->product( '5.00', 'Cup' )->get_id(), 1 );
+		WC()->cart->calculate_totals();
+		$this->runCartSweep( (int) Carts::current()['updated_at'] + 61 * 60 );
+		$this->assertCount( 2, Outbox::find( array( 'kind' => 'event' ) ) );
+		$this->assertCount( 1, Outbox::find( array( 'kind' => 'signup' ) ) );
+
+		$this->contact( 'cart@example.com', false );
+		$this->assertNull( Carts::current()['optin'] );
+		$this->contact( 'cart@example.com', true );
+		$this->assertArrayNotHasKey( 'signed_up', json_decode( Carts::current()['optin'], true ) );
+	}
+
+	/** 95c */
+	public function test_a_returning_buyer_who_does_not_tick_again_still_stops_the_reminders() {
+		$this->listFields( array( 'email' ) );
+		$cart = $this->tracked( 'back@example.com' );
+		$this->runCartSweep( (int) $cart['updated_at'] + 61 * 60 );
+		$this->paidOrder( 'back@example.com', false );
+		$names = array_map( static fn( $r ) => json_decode( $r['body'], true )['name'], Outbox::find( array( 'kind' => 'event' ) ) );
+		sort( $names );
+		$this->assertSame( array( 'cart_abandoned', 'order_placed' ), $names );
+
+		$this->fresh_session();
+		$this->tracked( 'gone@example.com' );
+		$this->contact( 'gone@example.com', false );
+		$this->paidOrder( 'gone@example.com', false );
+		$this->assertCount( 2, Outbox::find( array( 'kind' => 'event' ) ) );
 	}
 
 	/** 95 */

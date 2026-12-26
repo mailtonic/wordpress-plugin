@@ -54,6 +54,7 @@ final class Carts {
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   token varchar(64) NOT NULL,
   email varchar(254) DEFAULT NULL,
+  optin longtext DEFAULT NULL,
   user_id bigint(20) unsigned DEFAULT NULL,
   items longtext NOT NULL,
   total decimal(19,4) NOT NULL DEFAULT 0,
@@ -224,7 +225,7 @@ final class Carts {
 
 	/**
 	 * The checkout reported an email and the opt-in tick: track the session cart under that email,
-	 * or, unticked, clear the email from it.
+	 * with the tick's consent record, or, unticked, clear both from it.
 	 *
 	 * @param string $email     Email.
 	 * @param bool   $opted_in  Whether the box is ticked.
@@ -235,12 +236,25 @@ final class Carts {
 			return;
 		}
 		if ( $opted_in ) {
+			$before = self::current();
 			self::snapshot( $email );
+			$row = self::current();
+			// The same tick reported again keeps its first record, so it can sign up only once.
+			if ( $row && ( ! $before || ! $before['optin'] || 0 !== strcasecmp( (string) $before['email'], (string) $row['email'] ) ) ) {
+				$wpdb->update( self::table(), array( 'optin' => wp_json_encode( Woo::entry( 'checkout' ) ) ), array( 'id' => $row['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
 			return;
 		}
 		$row = self::current();
 		if ( $row ) {
-			$wpdb->update( self::table(), array( 'email' => null ), array( 'id' => $row['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				self::table(),
+				array(
+					'email' => null,
+					'optin' => null,
+				),
+				array( 'id' => $row['id'] )
+			);
 		}
 	}
 
@@ -410,8 +424,8 @@ final class Carts {
 
 	/**
 	 * The sweep: carts idle at least the idle time (60 minutes by default) and changed within 7 days,
-	 * not completed and not reminded for this version, get a contact_update (cart fields) and a
-	 * cart_abandoned event.
+	 * not completed and not reminded for this version, get a sign-up (first time, when the
+	 * shopper ticked the box at checkout), a contact_update (cart fields) and a cart_abandoned event.
 	 *
 	 * @param int|null $now Current time.
 	 */
@@ -445,6 +459,13 @@ final class Carts {
 			if ( ! $items ) {
 				continue;
 			}
+			$signup = 0;
+			$entry  = json_decode( (string) $cart['optin'], true );
+			if ( $entry && empty( $entry['signed_up'] ) && Woo::on( 'signup' ) ) {
+				$signup             = (int) Woo::queue_signup( $cart['email'], array(), $entry, 'cart', $cart['token'] . ':' . $entry['at'], 'Cart ' . $cart['token'] );
+				$entry['signed_up'] = $now;
+				$wpdb->update( $table, array( 'optin' => wp_json_encode( $entry ) ), array( 'id' => $cart['id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			}
 			$ref    = $cart['token'] . ':' . $cart['version'];
 			$url    = self::recovery_url( $cart );
 			$total  = number_format( (float) $cart['total'], 2, '.', '' );
@@ -458,13 +479,14 @@ final class Carts {
 			if ( $fields ) {
 				Outbox::queue(
 					array(
-						'kind'      => 'contact_update',
-						'source'    => 'woocommerce',
-						'reference' => 'Cart ' . $cart['token'],
-						'method'    => 'PATCH',
-						'path'      => '/lists/' . rawurlencode( $list ) . '/contacts/' . rawurlencode( $cart['email'] ),
-						'body'      => array( 'fields' => $fields ),
-						'key'       => $ref,
+						'kind'       => 'contact_update',
+						'source'     => 'woocommerce',
+						'reference'  => 'Cart ' . $cart['token'],
+						'method'     => 'PATCH',
+						'path'       => '/lists/' . rawurlencode( $list ) . '/contacts/' . rawurlencode( $cart['email'] ),
+						'body'       => array( 'fields' => $fields ),
+						'key'        => $ref,
+						'depends_on' => $signup,
 					)
 				);
 			}
@@ -487,18 +509,19 @@ final class Carts {
 			$props = Woo::clean( apply_filters( 'mailtonic_cart_abandoned_properties', $props, $cart ) );
 			Outbox::queue(
 				array(
-					'kind'      => 'event',
-					'source'    => 'woocommerce',
-					'reference' => 'Cart ' . $cart['token'],
-					'method'    => 'POST',
-					'path'      => '/events',
-					'body'      => array(
+					'kind'       => 'event',
+					'source'     => 'woocommerce',
+					'reference'  => 'Cart ' . $cart['token'],
+					'method'     => 'POST',
+					'path'       => '/events',
+					'body'       => array(
 						'name'       => 'cart_abandoned',
 						'email'      => $cart['email'],
 						'list_uid'   => $list,
 						'properties' => $props,
 					),
-					'key'       => $ref,
+					'key'        => $ref,
+					'depends_on' => $signup,
 				)
 			);
 		}
@@ -526,6 +549,16 @@ final class Carts {
 		global $wpdb;
 		$table = self::table();
 		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Whether a tracked cart holds an opt-in tick for the email.
+	 *
+	 * @param string $email Email.
+	 * @return bool
+	 */
+	public static function opted_in( $email ) {
+		return (bool) array_filter( array_column( self::for_email( $email ), 'optin' ) );
 	}
 
 	/**

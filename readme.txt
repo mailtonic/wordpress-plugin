@@ -2,7 +2,7 @@
 Contributors: mailtonic
 Tags: newsletter, email marketing, signup form, popup, woocommerce
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -30,7 +30,7 @@ mailtonic is an email marketing service. This plugin connects a WordPress site t
 
 You may instead define the key in `wp-config.php`: `define( 'MAILTONIC_API_KEY', 'mt_…' );`. The key is otherwise stored encrypted and never shown again.
 
-If your site sends its own Content-Security-Policy, allow your embed host (your mailtonic tracking domain, or app.mailtonic.in) in `script-src` and `frame-src`.
+If your site sends its own Content-Security-Policy, allow your embed host (your mailtonic tracking domain, or app.mailtonic.io) in `script-src` and `frame-src`.
 
 == Frequently Asked Questions ==
 
@@ -40,7 +40,7 @@ No. mailtonic forms keep their state in the browser's local storage, and the plu
 
 = Who is sent to mailtonic? =
 
-Only people who tick a consent box: a bridged form's consent checkbox, or the WooCommerce opt-in box. Buyers who do not tick it are never sent, unless they opted in on an earlier order.
+Only people who tick a consent box: a bridged form's consent checkbox, or the WooCommerce opt-in box. Buyers who do not tick it are never sent, unless they opted in on an earlier order. A shopper who ticks the box at checkout and leaves without ordering is signed up when their cart is reported as left.
 
 = Does the opt-in box work with the checkout block? =
 
@@ -52,17 +52,17 @@ The plugin deletes its settings (including the key), its tables, and the order a
 
 == External services ==
 
-This plugin connects to **mailtonic** (https://mailtonic.in), an email marketing service, at the app URL you configure (by default https://app.mailtonic.in). It is needed to list your forms and lists and to add contacts to them. Nothing is sent until you connect an API key.
+This plugin connects to **mailtonic** (https://mailtonic.io), an email marketing service, at the app URL you configure (by default https://app.mailtonic.io). It is needed to list your forms and lists and to add contacts to them. Nothing is sent until you connect an API key.
 
 * **When you connect or check the connection:** the API key is sent to read your account, lists and list fields.
 * **When a page shows a mailtonic form or popup:** the visitor's browser loads the embed script from your embed host (your mailtonic tracking domain or the app host); the form itself runs on mailtonic.
 * **When a visitor ticks the consent box on a bridged form, or the opt-in box at WooCommerce checkout or registration:** their email address, the mapped form or billing fields, the consent wording, the time, their IP address, browser user agent and the page address are sent.
 * **When an opted-in buyer's order is paid:** an order summary (order number, total, currency, items count, first item name, coupon codes and the order link) and order fields (orders count, total spent, last order) are sent.
-* **When an opted-in shopper leaves a cart:** a cart summary (total, currency, items count, first item name and a link that restores the cart) is sent.
+* **When an opted-in shopper leaves a cart:** a cart summary (total, currency, items count, first item name and a link that restores the cart) is sent. If they ticked the box at checkout and are not signed up yet, their email address, the consent wording, the time, their IP address, browser user agent and the page address are sent first.
 * **When you import past customers:** the email, mapped billing fields and order fields of your customers are sent.
 * **When you use Tools › Export or Erase Personal Data:** the email is sent to find, export or delete the matching contacts.
 
-mailtonic terms of service: https://mailtonic.in/terms — privacy notice: https://mailtonic.in/privacy
+mailtonic terms of service: https://mailtonic.io/terms — privacy notice: https://mailtonic.io/privacy
 
 == Changelog ==
 
